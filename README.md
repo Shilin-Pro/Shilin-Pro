@@ -1,49 +1,54 @@
 # 师林
 
-2026 届金融科技本科，在深圳。做大模型应用：RAG 检索优化、Agent 工具调用、效果评测。
+2026 届金融科技本科，已毕业，现居深圳，可全职。方向是大模型应用开发：Agent 工具调用、自然语言查数、RAG 检索与效果评测。
 
-下面几个项目都是自己从零写到能跑的，每个都有可复现的测试集和结果存档，也包括试过但没用的方案。
+个人主导下面项目的设计与实现，使用 dsh + WorkBuddy 辅助编写代码；我负责架构与插件契约、验收标准、代码审查、回归验证和问题定位。项目代码、测试与演进记录均可查看。
 
-## 项目
+## 代表项目
 
-### [dify-rag-optimization](https://github.com/Shilin-Pro/dify-rag-optimization)
+### [agent-plugins](https://github.com/Shilin-Pro/agent-plugins) · 自研查数与受控写操作应用
 
-企业知识库 RAG 检索优化。根因是 PDF 切分把句子切碎（81 个分段平均只有 37 字），重建切分并改用父子分段后，同一套检索参数下 Hit@6 从 72.4% 提到 93.1%。
+从 Dify 查数原型继续演进，用 Python 拆出独立能力插件与编排层，支持 Excel/CSV 导入、自然语言查数、固定模板写操作及知识库检索。
 
-- 32 道题的评测集，含 4 道负样本，专门看模型会不会瞎编
-- 试过但没用的也记了：纯关键词检索只有 9.4%；Rerank 提不动命中率；rerank 配阈值 0.5 会把结果全过滤掉（48.3%）
-- 端到端拆过耗时：检索只占 1.2%，98.8% 在生成，所以继续抠检索没意义
+- **插件契约**：manifest + 统一输入输出信封 + CLI，能力插件不反向依赖编排器。
+- **受控写操作**：读查询与固定写模板分离；写入前预演、人工确认，确认任务落库并通过原子抢占防止重复确认执行；写模板使用参数绑定和状态条件。
+- **编排与结果检查**：可选的有预算工具循环；SQL 生成后进行规则检查与结果验证，按条件触发有限次数的纠错。
+- **指标语义层**：将明确的指标口径转成确定性查询，匹配时不调用 LLM；增加指标状态、版本、golden SQL 校验及 approved 产物的灰度回退。
+- **评测与回归**：按离线、数据库、模型调用分组；保留指标专项评测，并新增 120 题统一评测集。不同题集与路径分别记录，不混用通过率。
 
-### [ChatBI-Dify](https://github.com/Shilin-Pro/ChatBI-Dify)
+代码入口：[插件契约](https://github.com/Shilin-Pro/agent-plugins/blob/master/contract/plugin_protocol.md) · [工具循环](https://github.com/Shilin-Pro/agent-plugins/blob/master/orchestrator/agent_loop.py) · [确认闸门](https://github.com/Shilin-Pro/agent-plugins/blob/master/platform_app/gate.py) · [回归入口](https://github.com/Shilin-Pro/agent-plugins/blob/master/run_all_tests.py)
 
-自然语言查数助手，三个版本演进。V1 本地 4B 模型配 8900 字符 Prompt，V2 换云端模型后降到 506 字符，V3 加两条纠错回路处理用户说法和库里实际值对不上的情况。
+代表提交：[语义层治理](https://github.com/Shilin-Pro/agent-plugins/commit/1a315f8efb4c4d94560e979e983f51fb9883cab4) · [快路径灰度与对照](https://github.com/Shilin-Pro/agent-plugins/commit/24f2e12df43fe2df286f47f4e4b805aa23e6fe50) · [统一评测集](https://github.com/Shilin-Pro/agent-plugins/commit/b575417dd121e26b9d35518d9b024143a2020d17) · [全部提交](https://github.com/Shilin-Pro/agent-plugins/commits/master/)
 
-- 早期 14 个用例 100% 通过，复查发现其中 6 个和 Prompt 示例几乎一字不差，重做留出集后掉到 70%。70% 才是真实水平
-- 6 个故障的根因复盘：Code 节点误判伪装成模型生成错 SQL；直连数据库改知识库导致检索空 11 分钟；两个 LLM 节点 num_ctx 不一致让查询从 65s 降到 19s
+这是持续迭代的个人项目，尚未经过生产环境验证。SQL 权限校验的边界、确认执行的故障恢复和大模块拆分仍需完善。
 
-### [excel2mysql](https://github.com/Shilin-Pro/excel2mysql)
+### [ChatBI-Dify](https://github.com/Shilin-Pro/ChatBI-Dify) · 早期自然语言查数原型
 
-把脏 Excel/CSV 导入 MySQL，生成带业务口径的 Schema Prompt，并检测 10 类会让 NL2SQL 写错的陷阱。
+在模拟电商 MySQL 数据上，将中文问题转成 SQL 并展示结果。保留本地模型、云端模型结合 RAG、加入纠错回路三个阶段的工作流、Prompt 与评测材料。
 
-## 在 Dify 之外重写过一版（未开源）
+- 早期 14 道题全部通过，复查发现其中 6 道与 Prompt 示例重合；新增 10 道留出题后为 7/10，暴露出聚合、业务口径和实体匹配问题。
+- 对故障按上下文、数据、工具链和模型能力拆分定位；也修正过版本误标、不完整的工作流导出和演示页面输出字段问题。
+- 这个仓库展示原型演进，与 agent-plugins 是同一方向的前后阶段。
 
-Dify 那版跑通后，发现两件事靠工作流解决不了：插件和工作流耦合、写操作没法做权限和审计。于是用 Python 把能力层重做了一遍，下面几条是当时的设计取舍：
+代表提交：[留出测试与过拟合修正](https://github.com/Shilin-Pro/ChatBI-Dify/commit/02d561d20f746e5421cb699912f5893107bc7e6d) · [版本核实与重新导出](https://github.com/Shilin-Pro/ChatBI-Dify/commit/8a6a6add76de8a58aadbcb7e2fc9751bba2da908) · [全部提交](https://github.com/Shilin-Pro/ChatBI-Dify/commits/main/)
 
-- **插件契约**：manifest + 统一信封 + CLI 三件套。插件只认信封，不反向依赖编排器，换 harness 不用改插件
-- **三层缓存**：先试过模糊匹配，实测正确率只有 10%，改成 SQL 指纹 + 同义归一 + 数据版本号，做到零误判
-- **写操作闸门**：写操作不直接执行，先出预览卡片等人确认；写模板的 WHERE 带 expect_status 乐观锁，实测两人并发只有一个成功
-- **指标语义层**：8 个指标 / 8 个维度固化成可执行口径，指标类问题零 LLM 调用，热路径 61ms（原来 15.7s）
-- **结果直接渲染**：查询结果 ≥2 行时不走 LLM 复述，省 3~5 秒且没有幻觉
-- **上下文压缩**：小模型装不下整份表结构会编造列名，改成先用 BM25 选表再切块，提示词从 8843 压到 1753 字符，字段没丢
-- **评测**：自建 200 题回归集，分覆盖、准确、拒绝三类，复杂问题多次运行的通过率从 81% 到 96.6%；黄金 SQL 全部手写，每次回归落台账
+### [dify-rag-optimization](https://github.com/Shilin-Pro/dify-rag-optimization) · 简历问答检索实验
 
-也做过一次自我审计，把 10 项技术债按危险程度排了序（HTTP 层无鉴权、DB 用 root、硬编码绝对路径这些），后来把鉴权、只读账号、配置外置补掉了。
+在两份脱敏简历、32 道题的小规模数据上，定位 PDF 文本切分导致的检索问题，并对切分、top_k、rerank 与阈值进行对照。
+
+- 原始 81 个碎片平均仅 37 字；重建文本并使用父子分段后，top_k=6 的命中率由 72.4% 提升到 89.7%，top_k=10 为 93.1%。
+- 记录无效方案与负面结果，区分候选召回不足和重排顺序问题；性能数据标注环境与样本范围。
+- 实验规模有限，结果仅说明该数据集上的表现，不外推为企业知识库的通用效果。
+
+### [excel2mysql](https://github.com/Shilin-Pro/excel2mysql) · 查数应用的数据准备工具
+
+将 Excel/CSV 导入 MySQL，生成带业务口径的表结构描述，并检查可能影响 NL2SQL 的数据与结构问题。
 
 ## 做事方式
 
-- 先定验收标准再改代码，测试集分 core / fresh 两批，防止在同一批题上过拟合
-- 出问题先分解测量再判断，不猜；分得清是标准答案错还是模型错
-- 用 dsh + WorkBuddy 结对写代码，架构和验收标准自己定，生成的代码逐条核对、跑完回归再用
+- 先确定验收标准，再让 Agent 按模块产出；审查 diff 后执行对应回归。
+- 区分开发题集与留出题集，同时检查标准答案和评测器，避免把错误归因全部推给模型。
+- 保留失败案例、结果存档与修改记录；效果数字限定到具体题集、版本和运行条件。
 
 ## 联系
 
